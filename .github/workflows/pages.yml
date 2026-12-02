@@ -1,0 +1,50 @@
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build site folder
+        run: |
+          mkdir -p site
+          cp index.html .nojekyll site/
+
+      - name: Write Firebase config from the FIREBASE_CONFIG secret
+        env:
+          FIREBASE_CONFIG: ${{ secrets.FIREBASE_CONFIG }}
+        run: |
+          node -e '
+            const raw = process.env.FIREBASE_CONFIG || "{}";
+            let cfg;
+            try { cfg = JSON.parse(raw); } catch { console.error("FIREBASE_CONFIG is not valid JSON"); process.exit(1); }
+            const keep = ["apiKey","authDomain","databaseURL","projectId","appId"];
+            const out = Object.fromEntries(keep.filter(k => typeof cfg[k] === "string").map(k => [k, cfg[k]]));
+            require("fs").writeFileSync("site/firebase-config.js", "window.FIREBASE_CONFIG=" + JSON.stringify(out) + ";\n");
+            console.log(out.apiKey ? "Firebase config written" : "No FIREBASE_CONFIG secret: deploying in demo mode");
+          '
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deployment
+        uses: actions/deploy-pages@v4

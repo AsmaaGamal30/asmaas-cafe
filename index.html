@@ -2,6 +2,8 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-NfVtt7bjPUnJU2o77587K/ZkL1HtU+xOh6n9Ht2l6Ro=' https://www.gstatic.com https://*.firebasedatabase.app https://*.firebaseio.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://*.googleapis.com https://*.firebasedatabase.app wss://*.firebasedatabase.app https://*.firebaseio.com wss://*.firebaseio.com; frame-src https://*.firebaseapp.com; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>كافيه أسماء · Asmaa's Café</title>
 <meta name="description" content="A cozy winter café: create a character, order a drink, watch it being made, then sit at a table and chat with real people.">
@@ -336,7 +338,7 @@ footer{padding-block:40px;text-align:center;color:var(--muted);border-top:1px so
       <h1 data-en="Come in from the <span>cold</span>">ادخل من <span>البرد</span> واقعد معانا</h1>
       <p class="sub" data-en="Pick a hot chocolate or a cup of sahlab, watch it being made, then sit at a table and chat with real people.">اطلب شوكولاتة سخنة أو سحلب، اتفرج عليه وهو بيتعمل، وبعدين اقعد على ترابيزة ودردش مع ناس حقيقية.</p>
       <div class="heroact"><button class="cta" id="enter" data-en="Open the door">افتح الباب ←</button><a class="ghost" href="#order" data-en="See the menu">شوف المنيو</a></div>
-      <ul class="facts"><li><b id="stPeople">٠</b><span data-en="people inside now">موجودين دلوقتي</span></li><li><b id="stTables">٠</b><span data-en="open tables">ترابيزات مفتوحة</span></li><li><b>٨</b><span data-en="winter drinks">مشروبات شتوي</span></li><li><b>٥</b><span data-en="seats max per table">كراسي في الترابيزة</span></li></ul>
+      <ul class="facts"><li><b id="stPeople">٠</b><span data-en="people inside now">موجودين دلوقتي</span></li><li><b id="stTables">٠</b><span data-en="open tables">ترابيزات مفتوحة</span></li><li><b id="stDrinks">٨</b><span data-en="winter drinks">مشروبات شتوي</span></li><li><b id="stSeats">٥</b><span data-en="seats max per table">كراسي في الترابيزة</span></li></ul>
     </div>
     <svg class="facade" id="facade" viewBox="0 0 640 560" role="img" aria-label="Café storefront at night">
       <defs>
@@ -922,7 +924,7 @@ const TABLES=[{n:2,taken:1},{n:3,taken:1},{n:4,taken:3},{n:5,taken:3},{n:5,taken
 let nmi=0;const ALLD=[...DRINKS.choc,...DRINKS.egy];TABLES.forEach(t=>t.people=Array.from({length:t.taken},()=>{const a=rndAv(),d=ALLD[Math.floor(rnd()*ALLD.length)];return{...a,nm:NAMES[nmi++%NAMES.length],drink:d.id,adds:d.adds}}));
 let mySeat=null;
 function seatPos(n,i){const a=-Math.PI/2+i*2*Math.PI/n;return[100+Math.cos(a)*74,85+Math.sin(a)*64]}
-function updateStats(){const n=typeof LIVE!=='undefined'&&LIVE?LIVE.inside:TABLES.reduce((a,t)=>a+t.people.length,0)+(mySeat!==null?1:0);const tb=typeof LIVE!=='undefined'&&LIVE?TABLES.filter(t=>t.people.length||t.id===myTable).length:TABLES.length;$('#stPeople').textContent=num(n);$('#stTables').textContent=num(tb);$('#pillTxt').textContent=T(`مفتوح دلوقتي · ${num(n)} موجودين على ${num(tb)} ترابيزات`,`Open now · ${n} people at ${tb} tables`)}
+function updateStats(){const n=typeof LIVE!=='undefined'&&LIVE?LIVE.inside:TABLES.reduce((a,t)=>a+t.people.length,0)+(mySeat!==null?1:0);const tb=typeof LIVE!=='undefined'&&LIVE?TABLES.filter(t=>t.people.length||t.id===myTable).length:TABLES.length;$('#stPeople').textContent=num(n);$('#stDrinks').textContent=num(8);$('#stSeats').textContent=num(5);$('#stTables').textContent=num(tb);$('#pillTxt').textContent=T(`مفتوح دلوقتي · ${num(n)} موجودين على ${num(tb)} ترابيزات`,`Open now · ${n} people at ${tb} tables`)}
 function drawRoom(){updateStats();
   $('#tables').innerHTML='';TABLES.forEach((t,ti)=>{
     const mine=mySeat===ti,free=t.n-t.people.length-(mine?1:0);
@@ -1131,7 +1133,7 @@ $('#ci').addEventListener('input',()=>{if(!LIVE||!myTable||!ROOM)return;const n=
 /* Firebase adapter: gives the live layer the same small room/db surface it uses on claude.ai */
 const CAP=95; /* stay safely under the free plan's 100 connections */
 async function firebaseAdapter(cfg){
-  if(!firebase.apps.length)firebase.initializeApp(cfg);
+  if(!firebase.apps.length){firebase.initializeApp(cfg);try{firebase.setLogLevel('silent');firebase.database.enableLogging(false)}catch(e){}}
   const auth=firebase.auth();
   if(!auth.currentUser)await auth.signInAnonymously();
   const uid=auth.currentUser.uid,db=firebase.database();
@@ -1170,7 +1172,7 @@ async function startLive(){
   try{
     if(window.FIREBASE_CONFIG&&window.FIREBASE_CONFIG.apiKey&&window.firebase){ad=await firebaseAdapter(window.FIREBASE_CONFIG);if(ad&&ad.full){fullBanner(ad.full);setTimeout(startLive,60e3);return}fullBanner(0)}
     else if(typeof window.claude?.use==='function'){const [room,db,user]=await Promise.all([claude.use('room'),claude.use('db'),claude.use('user')]);if(room)ad={room,db,uid:user?await user.id():null}}
-  }catch(e){console.warn('Live mode unavailable, running the demo',e)}
+  }catch(e){/* live mode unavailable: the demo keeps running */}
   if(!ad)return;
   ROOM=ad.room;DB=ad.db;MYID=ad.uid;LIVE={inside:0};
   ROOM.onPeers(onPeersChange,()=>{});recompute();roomSig='';drawRoom();if(me.ok)pushPresence();
