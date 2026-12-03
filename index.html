@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-NfVtt7bjPUnJU2o77587K/ZkL1HtU+xOh6n9Ht2l6Ro=' https://www.gstatic.com https://*.firebasedatabase.app https://*.firebaseio.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://www.gstatic.com https://*.googleapis.com https://*.firebasedatabase.app wss://*.firebasedatabase.app https://*.firebaseio.com wss://*.firebaseio.com; frame-src https://*.firebaseapp.com; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-p4byr1RQChBBfeKpQOKGjBWadSNyh+6tDDrbyAcN3Qk=' https://www.gstatic.com https://*.firebasedatabase.app https://*.firebaseio.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://www.gstatic.com https://*.googleapis.com https://*.firebasedatabase.app wss://*.firebasedatabase.app https://*.firebaseio.com wss://*.firebaseio.com; frame-src https://*.firebaseapp.com; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>كافيه أسماء · Asmaa's Café</title>
@@ -915,10 +915,13 @@ const rnd=(s=>()=>(s=(s*9301+49297)%233280)/233280)(7);
 function rndAv(){const g=rnd()<.5?'f':'m';const hs=HAIRS[g];return{g,skin:Math.floor(rnd()*5),hair:hs[Math.floor(rnd()*hs.length)][0],cloth:Math.floor(rnd()*5),acc:ACCS[Math.floor(rnd()*4)][0]}}
 const TABLES=[{n:2,taken:1},{n:3,taken:1},{n:4,taken:3},{n:5,taken:3},{n:5,taken:2},{n:4,taken:0}];
 let nmi=0;const ALLD=[...DRINKS.choc,...DRINKS.egy];TABLES.forEach(t=>t.people=Array.from({length:t.taken},()=>{const a=rndAv(),d=ALLD[Math.floor(rnd()*ALLD.length)];return{...a,nm:NAMES[nmi++%NAMES.length],drink:d.id,adds:d.adds}}));
+const DEMO_TABLES=TABLES.slice(),WANT_LIVE=!!(window.FIREBASE_CONFIG&&window.FIREBASE_CONFIG.apiKey&&window.firebase);let LIVE_FAILED=false,FULL_N=0;
+if(WANT_LIVE)TABLES.length=0;
 let mySeat=null;
 function seatPos(n,i){const a=-Math.PI/2+i*2*Math.PI/n;return[100+Math.cos(a)*74,85+Math.sin(a)*64]}
-function updateStats(){const n=typeof LIVE!=='undefined'&&LIVE?LIVE.inside:TABLES.reduce((a,t)=>a+t.people.length,0)+(mySeat!==null?1:0);const tb=typeof LIVE!=='undefined'&&LIVE?TABLES.filter(t=>t.people.length||t.id===myTable).length:TABLES.length;$('#stPeople').textContent=num(n);$('#stDrinks').textContent=num(8);$('#stSeats').textContent=num(5);$('#stTables').textContent=num(tb);$('#pillTxt').textContent=T(`مفتوح دلوقتي · ${num(n)} موجودين على ${num(tb)} ترابيزات`,`Open now · ${n} people at ${tb} tables`)}
+function updateStats(){if(WANT_LIVE&&!LIVE&&!LIVE_FAILED){const w=FULL_N?num(FULL_N):'…';$('#stPeople').textContent=w;$('#stTables').textContent='…';$('#stDrinks').textContent=num(8);$('#stSeats').textContent=num(5);$('#pillTxt').textContent=FULL_N?T('الكافيه مليان دلوقتي','The café is full right now'):T('بنفتح الباب…','Opening the door…');return}const n=typeof LIVE!=='undefined'&&LIVE?LIVE.inside:TABLES.reduce((a,t)=>a+t.people.length,0)+(mySeat!==null?1:0);const tb=typeof LIVE!=='undefined'&&LIVE?TABLES.filter(t=>t.people.length||t.id===myTable).length:TABLES.length;$('#stPeople').textContent=num(n);$('#stDrinks').textContent=num(8);$('#stSeats').textContent=num(5);$('#stTables').textContent=num(tb);$('#pillTxt').textContent=T(`مفتوح دلوقتي · ${num(n)} موجودين على ${num(tb)} ترابيزات`,`Open now · ${n} people at ${tb} tables`)}
 function drawRoom(){updateStats();
+  if(!TABLES.length){$('#tables').innerHTML='';const w=document.createElement('p');w.className='meta';w.style.cssText='grid-column:1/-1;text-align:center;padding:40px 0';w.textContent=T('بنجهّز الترابيزات…','Setting up the tables…');$('#tables').appendChild(w);return}
   $('#tables').innerHTML='';TABLES.forEach((t,ti)=>{
     const mine=mySeat===ti,free=t.n-t.people.length-(mine?1:0);
     if(free<=0&&!mine)return;
@@ -1163,10 +1166,10 @@ function fullBanner(n){let b=document.getElementById('fullBanner');
 async function startLive(){
   let ad=null;
   try{
-    if(window.FIREBASE_CONFIG&&window.FIREBASE_CONFIG.apiKey&&window.firebase){ad=await firebaseAdapter(window.FIREBASE_CONFIG);if(ad&&ad.full){fullBanner(ad.full);setTimeout(startLive,60e3);return}fullBanner(0)}
+    if(window.FIREBASE_CONFIG&&window.FIREBASE_CONFIG.apiKey&&window.firebase){ad=await firebaseAdapter(window.FIREBASE_CONFIG);if(ad&&ad.full){FULL_N=ad.full;updateStats();fullBanner(ad.full);setTimeout(startLive,60e3);return}FULL_N=0;fullBanner(0)}
     else if(typeof window.claude?.use==='function'){const [room,db,user]=await Promise.all([claude.use('room'),claude.use('db'),claude.use('user')]);if(room)ad={room,db,uid:user?await user.id():null}}
   }catch(e){/* live mode unavailable: the demo keeps running */}
-  if(!ad)return;
+  if(!ad){if(WANT_LIVE&&!LIVE_FAILED){LIVE_FAILED=true;TABLES.push(...DEMO_TABLES);drawRoom()}return}
   ROOM=ad.room;DB=ad.db;MYID=ad.uid;LIVE={inside:0};
   ROOM.onPeers(onPeersChange,()=>{});recompute();roomSig='';drawRoom();if(me.ok)pushPresence();
 }
